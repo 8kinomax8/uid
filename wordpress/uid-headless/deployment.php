@@ -8,7 +8,7 @@ function uid_deploy_is_dev() {
         && wp_parse_url(site_url(), PHP_URL_SCHEME) === 'https';
 }
 function uid_deploy_secret() {
-    return defined('UID_CMS_HMAC_SECRET') && preg_match('/^[a-f0-9]{64}$/', UID_CMS_HMAC_SECRET) ? UID_CMS_HMAC_SECRET : false;
+    return defined('UID_CMS_HMAC_SECRET') && preg_match('/^[a-f0-9]{64}$/D', UID_CMS_HMAC_SECRET) ? UID_CMS_HMAC_SECRET : false;
 }
 function uid_deploy_write($file, $value) {
     $temp = $file . '.' . wp_generate_uuid4() . '.tmp';
@@ -77,7 +77,7 @@ function uid_deploy_authorize($request) {
     $stamp = $request->get_header('x-uid-time');
     $nonce = $request->get_header('x-uid-nonce');
     $signature = $request->get_header('x-uid-signature');
-    if (!preg_match('/^[0-9]{10}$/', $stamp) || abs(time() - (int) $stamp) > 300 || !preg_match('/^[a-f0-9]{32}$/', $nonce) || !preg_match('/^[a-f0-9]{64}$/', $signature) || strlen($request->get_body()) > 2048) {
+    if (!preg_match('/^[0-9]{10}$/D', (string) $stamp) || abs(time() - (int) $stamp) > 300 || !preg_match('/^[a-f0-9]{32}$/D', (string) $nonce) || !preg_match('/^[a-f0-9]{64}$/D', (string) $signature) || strlen($request->get_body()) > 2048) {
         return new WP_Error('uid_auth', 'Signature invalide.', array('status' => 403));
     }
     $expected = hash_hmac('sha256', $stamp . "\n" . $nonce . "\n" . $request->get_body(), $secret);
@@ -93,7 +93,7 @@ function uid_deploy_authorize($request) {
 function uid_deploy_request($request) {
     $dir = uid_state_dir();
     $data = $request->get_json_params();
-    if (!is_array($data) || !isset($data['operation']) || !in_array($data['operation'], array('snapshot', 'ack', 'fail'), true) || !preg_match('/^[0-9]+$/', (string) ($data['run'] ?? ''))) {
+    if (!is_array($data) || !isset($data['operation']) || !in_array($data['operation'], array('snapshot', 'ack', 'fail'), true) || !preg_match('/^[0-9]+$/D', (string) ($data['run'] ?? ''))) {
         return new WP_Error('uid_payload', 'Requête invalide.', array('status' => 400));
     }
     $lock = fopen($dir . '/github-dispatch.lock', 'c');
@@ -108,7 +108,7 @@ function uid_deploy_request($request) {
             uid_deploy_status(array('state' => 'reconstruction GitHub', 'nextAttempt' => time() + 1800, 'error' => null));
             return array('token' => $token);
         }
-        if (!preg_match('/^[a-f0-9-]{36}$/', (string) ($data['token'] ?? ''))) { return new WP_Error('uid_token', 'Snapshot invalide.', array('status' => 400)); }
+        if (!preg_match('/^[a-f0-9-]{36}$/D', (string) ($data['token'] ?? ''))) { return new WP_Error('uid_token', 'Snapshot invalide.', array('status' => 400)); }
         $file = $dir . '/snapshot-' . $data['token'] . '.json';
         if (!is_file($file) || is_link($file)) { return new WP_Error('uid_token', 'Snapshot absent.', array('status' => 404)); }
         $snapshot = json_decode(file_get_contents($file), true);
@@ -116,7 +116,7 @@ function uid_deploy_request($request) {
         if ($data['operation'] === 'ack') {
             if (!$snapshot['acknowledged']) {
                 foreach ($snapshot['markers'] as $marker) {
-                    if (!preg_match('/^pending-[a-f0-9-]{36}\.json$/', $marker)) { throw new RuntimeException('Invalid saved marker'); }
+                    if (!preg_match('/^pending-[a-f0-9-]{36}\.json$/D', $marker)) { throw new RuntimeException('Invalid saved marker'); }
                     $target = $dir . '/' . $marker;
                     if (is_file($target) && !is_link($target) && !unlink($target)) { throw new RuntimeException('Cannot acknowledge marker'); }
                 }

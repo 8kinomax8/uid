@@ -71,6 +71,12 @@ check(uid_home_feature_error(13, array_merge($feature, array('home_feature_url' 
 check(uid_home_feature_error(13, array_merge($feature, array('home_feature_image' => 9))) !== '', 'non-image feature media refused');
 check(uid_home_feature_error(13, array('home_feature_mode' => 'hidden')) === '', 'hidden feature needs no fields');
 check(uid_home_feature_error(13, array('home_feature_mode' => 'uniforms')) === '', 'confirmed uniforms campaign needs no custom fields');
+foreach (array('description', 'date_heure', 'lieu', 'lien_externe') as $name) {
+    check(uid_validation_error('evenements', 20, 'Concert', 5, array($name => array('x'))) !== '', 'non-scalar event field refused without fatal error: ' . $name);
+}
+$_POST['acf'] = 'forged';
+check(uid_submitted_field('lieu', 20) === '', 'non-array ACF form payload ignored without fatal error');
+unset($_POST['acf']);
 $vector=json_decode(file_get_contents(__DIR__ . '/hmac-vector.json'),true);
 check(hash_hmac('sha256', $vector['timestamp']."\n".$vector['nonce']."\n".$vector['body'], $vector['key']) === $vector['signature'], 'shared Python/PHP HMAC vector matches');
 function request($operation,$token=null,$run='123') {
@@ -100,6 +106,11 @@ $snapshot=request('snapshot');check(is_array($snapshot) && isset($snapshot['toke
 $new=UID_STATE_DIR.'/pending-'.wp_generate_uuid4().'.json';file_put_contents($new,'{}');
 request('fail',$snapshot['token']);check(count(uid_deploy_pending())===2,'build failure retains all edits');
 $wrong=request('ack',$snapshot['token'],'999');check(is_wp_error($wrong),'another run cannot acknowledge this snapshot');
+$newline=request('ack',$snapshot['token']."\n");
+check(is_wp_error($newline) && $newline->code==='uid_token' && $newline->data['status']===400,'token with trailing newline refused by format');
+$newline=request('ack',$snapshot['token'],"123\n");
+check(is_wp_error($newline) && $newline->code==='uid_payload','run with trailing newline refused by format');
+check(count(uid_deploy_pending())===2,'refused requests acknowledge nothing');
 request('ack',$snapshot['token']);
 check(count(uid_deploy_pending())===1 && is_file($new),'acknowledgement preserves edits arriving during build');
 request('ack',$snapshot['token']);check(count(uid_deploy_pending())===1,'acknowledgement is idempotent');

@@ -119,8 +119,16 @@ add_action('admin_init', function () {
 function uid_submitted_field($name, $id, $rest = null) {
     if (is_array($rest) && array_key_exists($name, $rest)) { return $rest[$name]; }
     $key = 'field_uid_' . $name;
-    if (isset($_POST['acf']) && array_key_exists($key, $_POST['acf'])) { return wp_unslash($_POST['acf'][$key]); }
+    if (isset($_POST['acf']) && is_array($_POST['acf']) && array_key_exists($key, $_POST['acf'])) { return wp_unslash($_POST['acf'][$key]); }
     return get_post_meta($id, $name, true);
+}
+// Arrays/objects (forged form or REST payloads) are rejected before any string handling.
+function uid_has_non_scalar_field($id, $acf, $names) {
+    foreach ($names as $name) {
+        $value = uid_submitted_field($name, $id, $acf);
+        if ($value !== null && !is_scalar($value)) { return true; }
+    }
+    return false;
 }
 function uid_valid_local_date($value, $format) {
     $date = DateTimeImmutable::createFromFormat('!' . $format, $value, new DateTimeZone('Europe/Zurich'));
@@ -155,12 +163,14 @@ function uid_validation_error($type, $id, $title, $thumbnail, $acf = null) {
         return '';
     }
     if ($type === 'evenements') {
+        if (uid_has_non_scalar_field($id, $acf, array('description', 'date_heure', 'lieu', 'lien_externe'))) { return 'Les champs de l’événement contiennent une valeur invalide.'; }
         foreach (array('description', 'date_heure', 'lieu') as $name) { if (!trim((string) uid_submitted_field($name, $id, $acf))) { return 'Complétez la description, la date et le lieu.'; } }
         if (!trim(wp_strip_all_tags($title)) || !wp_attachment_is_image($thumbnail)) { return 'Un titre et une image principale sont requis.'; }
         if (!uid_valid_local_date(uid_submitted_field('date_heure', $id, $acf), 'Y-m-d H:i:s')) { return 'La date de l’événement est invalide.'; }
         $url = uid_submitted_field('lien_externe', $id, $acf);
         if ($url && !preg_match('~^https?://~i', $url)) { return 'Le lien doit utiliser http ou https.'; }
     } elseif (in_array((int) $id, uid_page_ids(), true) && (!defined('UID_CALENDAR_PAGE_ID') || (int) $id !== (int) UID_CALENDAR_PAGE_ID)) {
+        if (uid_has_non_scalar_field($id, $acf, array('session_active', 'session_affiche', 'session_date', 'session_heure_debut', 'session_heure_fin', 'session_inscription_url', 'session_description'))) { return 'Les champs de la session contiennent une valeur invalide.'; }
         if (!uid_submitted_field('session_active', $id, $acf)) { return ''; }
         foreach (array('session_affiche', 'session_date', 'session_heure_debut', 'session_heure_fin', 'session_inscription_url') as $name) { if (!uid_submitted_field($name, $id, $acf)) { return 'Complétez tous les champs de la session active.'; } }
         $day = uid_submitted_field('session_date', $id, $acf);
@@ -219,7 +229,8 @@ add_filter('map_meta_cap', function ($caps, $cap, $user_id, $args) {
     return $caps;
 }, 10, 4);
 add_action('admin_menu', function () {
-    add_menu_page('Site UID', 'Site UID', 'read', 'uid-status', function () {
+    // Only UID editors and administrators see the menu; subscribers get no entry.
+    add_menu_page('Site UID', 'Site UID', current_user_can('manage_options') ? 'manage_options' : 'edit_uid_content', 'uid-status', function () {
         if (!current_user_can('edit_uid_content') && !current_user_can('manage_options')) { return; }
         echo '<div class="wrap"><h1>Site UID</h1><p>Les changements sont publiés automatiquement après reconstruction (quelques minutes).</p>';
         foreach (uid_page_ids() as $id) { echo '<p><a href="' . esc_url(get_edit_post_link($id)) . '">' . esc_html(get_the_title($id)) . '</a></p>'; }
