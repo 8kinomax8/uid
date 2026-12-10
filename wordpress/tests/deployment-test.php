@@ -35,7 +35,7 @@ class WP_Error {
 function is_wp_error($value) { return $value instanceof WP_Error; }
 $GLOBALS['http_code'] = 503; $GLOBALS['http_calls'] = 0;
 function wp_remote_post($url,$options) {
-    check($url==='https://api.github.com/repos/8kinomax8/uid/actions/workflows/uid-dev.yml/dispatches','dispatch is pinned to the DEV workflow');
+    check($url==='https://api.github.com/repos/kin0me/uid/actions/workflows/uid-dev.yml/dispatches','dispatch is pinned to the DEV workflow');
     check($options['redirection']===0,'GitHub redirects are forbidden');
     $body=json_decode($options['body'],true);
     check($body['ref']==='main' && $body['inputs']['source']==='wordpress' && $body['inputs']['first_deployment']==='false','CMS cannot initialize the first deployment');

@@ -113,7 +113,7 @@ define('UID_GITHUB_TOKEN', 'TOKEN_GITHUB_FINE_GRAINED');
 define('UID_GITHUB_DEPLOY_ENABLED', false);
 ```
 
-`UID_CMS_HMAC_SECRET` est créé avec `openssl rand -hex 32`. C’est une chaîne hexadécimale de 64 caractères et doit être identique au secret GitHub `UID_CMS_HMAC_SECRET`. Le token GitHub est un fine-grained token limité au dépôt `8kinomax8/uid`, avec la permission `Actions: write`.
+`UID_CMS_HMAC_SECRET` est créé avec `openssl rand -hex 32`. C’est une chaîne hexadécimale de 64 caractères et doit être identique au secret GitHub `UID_CMS_HMAC_SECRET`. Le token GitHub est un fine-grained token limité au dépôt `kin0me/uid`, avec la permission `Actions: write`.
 
 Pour activer les reconstructions provenant de WordPress après un premier déploiement validé, passer `UID_GITHUB_DEPLOY_ENABLED` à `true` et définir la variable de dépôt GitHub `UID_DEV_AUTO_DEPLOY=true`.
 

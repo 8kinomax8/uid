@@ -52,7 +52,7 @@ function uid_dispatch_outbox() {
         if (is_array($status) && ($status['nextAttempt'] ?? 0) > time()) { return; }
         // Persist a lease before the network call. A killed PHP request is retried later.
         uid_deploy_status(array('state' => 'demande GitHub en cours', 'nextAttempt' => time() + 120));
-        $response = wp_remote_post('https://api.github.com/repos/8kinomax8/uid/actions/workflows/uid-dev.yml/dispatches', array(
+        $response = wp_remote_post('https://api.github.com/repos/kin0me/uid/actions/workflows/uid-dev.yml/dispatches', array(
             'timeout' => 20, 'redirection' => 0,
             'headers' => array('Authorization' => 'Bearer ' . UID_GITHUB_TOKEN, 'Accept' => 'application/vnd.github+json', 'X-GitHub-Api-Version' => '2022-11-28', 'Content-Type' => 'application/json'),
             'body' => wp_json_encode(array('ref' => 'main', 'inputs' => array('action' => 'deploy', 'source' => 'wordpress', 'first_deployment' => 'false'))),

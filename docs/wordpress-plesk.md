@@ -8,7 +8,7 @@ Le build Astro est effectué sur GitHub Actions avec **Node.js 24**. Plesk reço
 
 | Paramètre | Valeur |
 | --- | --- |
-| Dépôt / branche | `8kinomax8/uid` / `main` |
+| Dépôt / branche | `kin0me/uid` / `main` |
 | Frontend | `https://dev.fanfareuid.ch/` |
 | WordPress | `https://dev.fanfareuid.ch/wordpress/` |
 | API du build | `https://dev.fanfareuid.ch/wordpress/wp-json/wp/v2` |
@@ -96,7 +96,7 @@ define('UID_GITHUB_DEPLOY_ENABLED', false); // garder false jusqu’après le pr
 
 Les valeurs `ID_PAGE_...` et les secrets sont des paramètres à remplacer, pas des valeurs exécutables à copier telles quelles. Générer le secret HMAC avec `openssl rand -hex 32`. Mettre exactement le même secret dans GitHub. Ne committer aucun secret et ne les stocker ni dans les champs ACF ni dans le navigateur.
 
-Créer un **fine-grained personal access token** GitHub limité au dépôt `8kinomax8/uid`, permission **Actions: write**, avec date d’expiration. Ce jeton est conservé seulement dans `wp-config.php` DEV ; il permet de demander le workflow `uid-dev.yml` sur `main`. Planifier sa rotation avant expiration. Les jetons classiques au scope global `repo` ne sont pas nécessaires.
+Créer un **fine-grained personal access token** GitHub limité au dépôt `kin0me/uid`, permission **Actions: write**, avec date d’expiration. Ce jeton est conservé seulement dans `wp-config.php` DEV ; il permet de demander le workflow `uid-dev.yml` sur `main`. Planifier sa rotation avant expiration. Les jetons classiques au scope global `repo` ne sont pas nécessaires.
 
 ### Déclenchement fiable et acquittement
 
