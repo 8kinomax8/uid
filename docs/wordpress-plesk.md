@@ -184,7 +184,7 @@ L’URL de l’API, le domaine DEV, l’hôte SSH, le port, l’utilisateur et l
 6. Vérifier l’accueil, les deux pages jeunesse, l’agenda, les médias et `/wordpress/wp-admin/` sur DEV. Ne modifier aucune redirection de production.
 7. Pour activer ensuite les automatismes, passer la variable **du dépôt** `UID_DEV_AUTO_DEPLOY=true` et `UID_GITHUB_DEPLOY_ENABLED=true` dans WordPress DEV. Un push sur `main` ou une modification WordPress DEV déclenchera alors un build et une publication DEV. Tester un vrai changement éditorial puis son acquittement.
 
-Les reconstructions planifiées Actions tournent à 23:15 et 00:15 UTC pour retirer quotidiennement les événements passés malgré le changement d’heure suisse. Elles sont soumises au même garde d’activation ; elles peuvent être retardées par GitHub et ne garantissent pas un retrait exactement à minuit.
+La reconstruction planifiée Actions tourne à 23:15 UTC, après minuit en Suisse en toute saison, pour retirer quotidiennement les événements passés. Le cron de 00:15 UTC n’est qu’une reprise : il ne construit et ne publie que si le run de 23:15 a échoué, a été annulé ou n’a pas été lancé par GitHub. Elles sont soumises au même garde d’activation ; elles peuvent être retardées par GitHub et ne garantissent pas un retrait exactement à minuit.
 
 ## 6. Garanties de publication et restauration
 

@@ -17,6 +17,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime, timedelta
 
 DEV_ORIGIN = 'https://dev.fanfareuid.ch'
 DEV_API = DEV_ORIGIN + '/wordpress/wp-json/wp/v2'
@@ -25,6 +26,9 @@ PRIVATE = '/private/uid-dev'
 SSH_HOST = 'ananke.kreativmedia.ch'
 SSH_USER = 'fanfareuid'
 SSH_PORT = '2121'
+# The second nightly cron is only a retry of the first one.
+RETRY_SCHEDULE = '15 0 * * *'
+RETRY_WINDOW = timedelta(hours=3)
 
 
 def environment(require_pages=True):
@@ -222,9 +226,54 @@ def upload(dist, manifest_file, release):
     subprocess.run(common + [str(Path(manifest_file).resolve()), destination + '/manifest.tsv'], check=True)
 
 
+def github_time(value):
+    return datetime.strptime(value, '%Y-%m-%dT%H:%M:%SZ')
+
+
+def nightly_retry_needed(current, runs):
+    """Run the retry unless the preceding scheduled run of the night succeeded.
+
+    A missing first run (GitHub may drop scheduled events) also triggers the retry.
+    """
+    created = github_time(current['created_at'])
+    earlier = [run for run in runs
+               if run.get('id') != current['id']
+               and created - RETRY_WINDOW <= github_time(run['created_at']) < created]
+    if not earlier:
+        return True
+    previous = max(earlier, key=lambda run: github_time(run['created_at']))
+    return not (previous.get('status') == 'completed' and previous.get('conclusion') == 'success')
+
+
+def github_api(path):
+    request = urllib.request.Request(
+        os.environ.get('GITHUB_API_URL', 'https://api.github.com') + path,
+        headers={'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'],
+                 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'uid-dev-workflow'})
+    with urllib.request.urlopen(request, timeout=15) as response:
+        return json.load(response)
+
+
+def nightly_gate():
+    run = True
+    if os.environ.get('GITHUB_EVENT_NAME') == 'schedule' and os.environ.get('UID_SCHEDULE') == RETRY_SCHEDULE:
+        try:
+            repository = os.environ['GITHUB_REPOSITORY']
+            current = github_api(f"/repos/{repository}/actions/runs/{int(os.environ['GITHUB_RUN_ID'])}")
+            runs = github_api(f"/repos/{repository}/actions/workflows/{int(current['workflow_id'])}/runs"
+                              '?event=schedule&branch=main&per_page=20')['workflow_runs']
+            run = nightly_retry_needed(current, runs)
+        except (KeyError, TypeError, ValueError, OSError, urllib.error.URLError):
+            # Fail open: an extra DEV build is harmless, a missed one is not.
+            print('Could not read the previous nightly run; running the retry.', file=sys.stderr)
+        print('Previous nightly run failed or is missing: retrying.' if run else 'Previous nightly run succeeded: skipping the retry.')
+    with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+        output.write(f"run={'true' if run else 'false'}\n")
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('operation', choices=['environment', 'manifest', 'snapshot', 'ack', 'fail', 'check', 'deploy', 'rollback'])
+    parser.add_argument('operation', choices=['nightly-gate', 'environment', 'manifest', 'snapshot', 'ack', 'fail', 'check', 'deploy', 'rollback'])
     parser.add_argument('--dist', default='astro/dist')
     parser.add_argument('--manifest', default='manifest.tsv')
     parser.add_argument('--snapshot', default='snapshot.json')
@@ -232,7 +281,9 @@ def main():
     parser.add_argument('--commit')
     parser.add_argument('--first', action='store_true')
     args = parser.parse_args()
-    if args.operation == 'environment':
+    if args.operation == 'nightly-gate':
+        nightly_gate()
+    elif args.operation == 'environment':
         environment()
     elif args.operation == 'manifest':
         manifest(args.dist, args.manifest)

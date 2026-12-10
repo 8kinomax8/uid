@@ -5,6 +5,7 @@ on:
     branches: [main]
   schedule:
     - cron: '15 23 * * *'
+    # Retry only: runs the build when the 23:15 scheduled run did not succeed.
     - cron: '15 0 * * *'
   workflow_dispatch:
     inputs:
@@ -36,8 +37,32 @@ concurrency:
   queue: max
 
 jobs:
+  nightly-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: deploy/actions.py
+          sparse-checkout-cone-mode: false
+      - name: Skip the nightly retry when the first nightly run succeeded
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          UID_SCHEDULE: ${{ github.event.schedule }}
+        run: python3 deploy/actions.py nightly-gate
+
   development:
+    needs: nightly-gate
     if: >-
+      needs.nightly-gate.outputs.run == 'true' &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.source == 'manual') ||
        vars.UID_DEV_AUTO_DEPLOY == 'true')

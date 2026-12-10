@@ -148,6 +148,7 @@ Le timestamp est accepté pendant cinq minutes et chaque nonce ne peut servir qu
 Le workflow est `.github/workflows/uid-dev.yml`, nommé **UID DEV — build and deploy**.
 
 - Déclencheurs : push sur `main`, planification à 23:15 et 00:15 UTC, ou lancement manuel.
+- Le cron de 00:15 UTC est une reprise : le job `nightly-gate` lit l’API GitHub (`actions: read`) et ne lance `development` que si le run planifié de 23:15 a échoué, a été annulé ou n’existe pas. En cas d’erreur de l’API, la reprise est lancée.
 - Concurrence : groupe unique `uid-development`, sans annulation du build déjà en cours.
 - Runner : Ubuntu avec Node.js 24 et PHP 8.3.
 - Le build vérifie les contrats PHP, exécute `npm ci`, `npm run check`, `npm test`, `npm run test:build`, construit Astro, contrôle le manifeste et conserve l’artifact 14 jours.
